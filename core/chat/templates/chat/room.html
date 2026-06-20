@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nebula Chat | {{ display_name }}</title>
+    <style>
+        :root {
+            --bg-outer: #E5E1DA;    /* Light Warm Dust */
+            --bg-chat: #F1EFE7;     /* Soft Cream */
+            --text-dark: #4A453F;   /* Deep Muted Brown */
+            --accent-soft: #A68D7E; /* Neutral Beige */
+            --msg-sent: #D5C4B6;    /* Warm Clay */
+            --msg-received: #BFB3A8;/* Muted Stone */
+            --border-line: #CCC5B9;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-outer);
+            color: var(--text-dark);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .top-bar {
+            padding: 12px 40px;
+            background: var(--bg-chat);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-line);
+        }
+
+        .user-tag { font-weight: 700; font-size: 13px; color: var(--accent-soft); }
+
+        .chat-container {
+            flex: 1;
+            width: 92%;
+            max-width: 850px;
+            margin: 25px auto;
+            background: var(--bg-chat);
+            border-radius: 16px;
+            border: 1px solid var(--border-line);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #chat-log {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message-block { display: flex; flex-direction: column; max-width: 280px; position: relative; }
+        .message-block.sent { align-self: flex-end; align-items: flex-end; }
+        .message-block.received { align-self: flex-start; }
+
+        .sender-name {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--accent-soft);
+            margin-bottom: 4px;
+            padding: 0 6px;
+        }
+
+        .bubble {
+            padding: 12px 18px;
+            border-radius: 14px;
+            background: var(--msg-sent);
+            color: var(--text-dark);
+            font-size: 14.5px;
+            border: 1px solid var(--border-line);
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+
+        .received .bubble { background: var(--msg-received); }
+
+        /* Actions: Delete Button on Hover */
+        .msg-meta { display: flex; gap: 8px; align-items: center; margin-top: 4px; opacity: 0; transition: 0.2s; }
+        .message-block:hover .msg-meta { opacity: 0.7; }
+        .delete-btn { font-size: 11px; color: #c0392b; cursor: pointer; background: none; border: none; font-weight: 600; padding: 0;}
+
+        /* Input tray & simple emoji board */
+        .input-section {
+            padding: 20px 30px;
+            background: var(--bg-chat);
+            border-top: 1px solid var(--border-line);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .action-row { display: flex; align-items: center; gap: 15px; }
+
+        .emoji-bar { display: flex; gap: 8px; font-size: 18px; margin-bottom: 5px; }
+        .emoji-item { cursor: pointer; transition: 0.2s; user-select: none; }
+        .emoji-item:hover { transform: scale(1.2); }
+
+        .input-field {
+            flex: 1;
+            background: var(--bg-outer);
+            border: 1px solid var(--border-line);
+            border-radius: 8px;
+            padding: 12px 15px;
+            color: var(--text-dark);
+            outline: none;
+        }
+
+        .send-btn {
+            background: var(--accent-soft);
+            color: white;
+            border: none;
+            padding: 0 25px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            height: 43px;
+        }
+
+        #chat-log::-webkit-scrollbar { width: 4px; }
+        #chat-log::-webkit-scrollbar-thumb { background: var(--border-line); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="user-tag">LOGGED IN AS: {{ request.user.username }}</div>
+        <div class="user-tag" style="color: var(--text-dark)">CHATTING WITH: {{ display_name }}</div>
+    </div>
+
+    <div class="chat-container">
+        <div id="chat-log">
+            {% for msg in chat_messages %}
+                <div class="message-block {% if msg.user == request.user %}sent{% else %}received{% endif %}" id="msg-{{ msg.id }}">
+                    <span class="sender-name">{{ msg.user.username }}</span>
+                    <div class="bubble">{{ msg.content }}</div>
+                    <div class="msg-meta">
+                        {% if msg.user == request.user %}
+                            <button class="delete-btn" onclick="requestDelete('{{ msg.id }}')">Delete</button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="input-section">
+            <div class="emoji-bar">
+                <span class="emoji-item" onclick="insertEmoji('😊')">😊</span>
+                <span class="emoji-item" onclick="insertEmoji('😂')">😂</span>
+                <span class="emoji-item" onclick="insertEmoji('❤️')">❤️</span>
+                <span class="emoji-item" onclick="insertEmoji('👍')">👍</span>
+                <span class="emoji-item" onclick="insertEmoji('🔥')">🔥</span>
+            </div>
+            <div class="action-row">
+                <input id="chat-input" class="input-field" type="text" placeholder="Type your message..." autocomplete="off">
+                <button class="send-btn" id="send-btn">SEND</button>
+            </div>
+        </div>
+    </div>
+
+    {{ room_name|json_script:"room-name" }}
+
+    <script>
+        const roomName = JSON.parse(document.getElementById('room-name').textContent);
+        const chatLog = document.querySelector('#chat-log');
+        const chatInput = document.querySelector('#chat-input');
+        const currentUser = "{{ request.user.username }}";
+
+        // Protocol standard matching logic (WS or WSS)
+        const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+        const chatSocket = new WebSocket(`${wsScheme}://${window.location.host}/ws/chat/${roomName}/`);
+
+        chatLog.scrollTop = chatLog.scrollHeight;
+
+        // **CRITICAL FIX**: It triggers when a message is received from backend
+        chatSocket.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+
+            if (data.action === 'delete') {
+                const targetMsg = document.getElementById(`msg-${data.message_id}`);
+                if (targetMsg) targetMsg.remove();
+                return;
+            }
+
+            const isMe = data.username === currentUser;
+            
+            // Check if element already exists to avoid duplicate entries
+            if (document.getElementById(`msg-${data.message_id}`)) return;
+
+            const div = document.createElement('div');
+            div.className = `message-block ${isMe ? 'sent' : 'received'}`;
+            div.id = `msg-${data.message_id}`;
+            
+            div.innerHTML = `
+                <span class="sender-name">${data.username}</span>
+                <div class="bubble">${data.message}</div>
+                <div class="msg-meta">
+                    ${isMe ? `<button class="delete-btn" onclick="requestDelete('${data.message_id}')">Delete</button>` : ''}
+                </div>
+            `;
+            
+            chatLog.appendChild(div);
+            chatLog.scrollTop = chatLog.scrollHeight;
+        };
+
+        chatSocket.onclose = function(e) {
+            console.error('Chat room socket closed unexpectedly');
+        };
+
+        function submitMsg() {
+            const val = chatInput.value.trim();
+            if (val !== "") {
+                chatSocket.send(JSON.stringify({
+                    'action': 'message',
+                    'message': val,
+                    'username': currentUser
+                }));
+                chatInput.value = '';
+            }
+        }
+
+        function requestDelete(msgId) {
+            if (confirm("Delete this message for everyone?")) {
+                chatSocket.send(JSON.stringify({
+                    'action': 'delete',
+                    'message_id': msgId
+                }));
+            }
+        }
+
+        function insertEmoji(emoji) {
+            chatInput.value += emoji;
+            chatInput.focus();
+        }
+
+        document.querySelector('#send-btn').onclick = submitMsg;
+        chatInput.onkeyup = (e) => { if(e.keyCode === 13) submitMsg(); };
+    </script>
+</body>
+</html>
